@@ -1,8 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Env
+.env
+.env.local
+*.env
+
+# Node
 node_modules/
-build/
 dist/
-coverage/
+.next/
+
+# Data (large files — don't commit the raw source)
+data/off_india.json
+data/OFT3_0_export_repository.xlsx
+
+# DO commit chroma_db (it's small after ingest)
+# data/chroma_db/
+
+# OS
 .DS_Store
-*.log
-.env*
-!.env.example
+Thumbs.db
+.venv-data/
