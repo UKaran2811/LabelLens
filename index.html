@@ -1,0 +1,1386 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0D0D0D" />
+    <title>LabelLens — AI Ingredient Label Analyser</title>
+    <style>
+      /* --- RESET & GLOBAL STYLES --- */
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      
+      body {
+        background-color: #0D0D0D;
+        color: #FFFFFF;
+        font-family: system-ui, -apple-system, sans-serif;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        overflow-y: auto; /* Enable page-level scroll if height of screen is extremely small */
+        padding: 12px;
+        scroll-behavior: smooth;
+      }
+
+      /* Adjust body padding for full mobile screens */
+      @media (max-width: 420px) {
+        body {
+          padding: 0;
+        }
+      }
+
+      /* --- APP CONTAINER (MOBILE FIRST) --- */
+      .app-container {
+        width: 100%;
+        max-width: 420px;
+        height: 100vh;
+        height: 100dvh;
+        background-color: #0D0D0D;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        overflow: hidden; /* Prevent visual leak */
+        border-left: 1px solid #2A2A2A;
+        border-right: 1px solid #2A2A2A;
+        padding: 24px 16px;
+        box-sizing: border-box;
+      }
+
+      /* Desktop / Laptop center style with flexible bounds to prevent cut-off */
+      @media (min-width: 420px) {
+        .app-container {
+          height: 768px;
+          max-height: 95vh;
+          max-height: 95dvh;
+          border-radius: 20px;
+          border: 1px solid #2A2A2A;
+          box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+          padding: 24px 20px;
+          margin: auto;
+        }
+      }
+
+      /* --- UTILITY CLASSES --- */
+      .hidden {
+        display: none !important;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* Transition fade-in */
+      .fade-in {
+        animation: fadeIn 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      /* --- HEADER & BRANDING (Slim Horizontal Nav Bar) --- */
+      .app-header {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 4px 14px;
+        border-bottom: 1px solid #1A1A1A;
+        margin-bottom: 16px;
+        width: 100%;
+        flex-shrink: 0;
+      }
+
+      .header-brand-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .logo-icon-wrapper {
+        background: rgba(0, 200, 150, 0.08);
+        border: 1px solid rgba(0, 200, 150, 0.2);
+        padding: 6px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .app-title {
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+        color: #FFFFFF;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin: 0;
+      }
+
+      .app-title span {
+        color: #00C896;
+      }
+
+      .app-tagline {
+        font-size: 11px;
+        color: #888888;
+        font-weight: 400;
+        margin: 0;
+      }
+
+      /* --- THE CARDS --- */
+      .app-card {
+        background-color: #1A1A1A;
+        border: 1px solid #2A2A2A;
+        border-radius: 16px;
+        padding: 20px;
+        margin-bottom: 16px;
+      }
+
+      /* --- STATE 1: UPLOAD AREA --- */
+      .upload-zone {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: 2px dashed #2A2A2A;
+        background-color: #141414;
+        border-radius: 20px;
+        min-height: 240px;
+        cursor: pointer;
+        transition: border-color 200ms ease, background-color 200ms ease;
+        position: relative;
+        overflow: hidden;
+        margin-bottom: 20px;
+      }
+
+      .upload-zone:hover, .upload-zone:focus-visible {
+        border-color: #00C896;
+        background-color: #151F1B;
+      }
+
+      .upload-zone:focus-visible {
+        outline: 2px solid #00C896;
+        outline-offset: 4px;
+      }
+
+      .capture-icon-circle {
+        background-color: #1A1A1A;
+        border: 1px solid #2A2A2A;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #00C896;
+        transition: transform 200ms ease;
+        flex-shrink: 0;
+      }
+
+      .upload-zone:hover .capture-icon-circle {
+        transform: scale(1.05);
+      }
+
+      .upload-prompt-text {
+        font-size: 14px;
+        font-weight: 600;
+        color: #E5E7EB;
+        text-align: center;
+        padding: 0 24px;
+        line-height: 1.4;
+      }
+
+      .upload-prompt-subtext {
+        font-size: 12px;
+        color: #888888;
+        margin-top: 6px;
+        text-align: center;
+      }
+
+      /* Upload preview overlay */
+      .preview-container {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        top: 0;
+        left: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #111111;
+        padding: 12px;
+      }
+
+      .preview-image {
+        max-width: 100%;
+        max-height: 220px;
+        object-fit: contain;
+        border-radius: 12px;
+        box-shadow: 0 8px 16px rgba(0,0,0,0.5);
+      }
+
+      .cancel-preview-btn {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        background-color: rgba(0, 0, 0, 0.75);
+        border: 1px solid #3A3A3A;
+        color: #FFFFFF;
+        border-radius: 50%;
+        width: 32px;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background-color 150ms ease, transform 150ms ease;
+        z-index: 10;
+        padding: 0;
+      }
+
+      .cancel-preview-btn:hover {
+        background-color: rgba(255, 77, 77, 0.9);
+        border-color: #FF4D4D;
+        transform: scale(1.05);
+      }
+
+      /* Action button styling */
+      .action-btn {
+        width: 100%;
+        min-height: 52px;
+        border-radius: 12px;
+        border: none;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: transform 150ms ease, opacity 100ms ease;
+      }
+
+      .btn-primary {
+        background-color: #00C896;
+        color: #0D0D0D;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        transform: translateY(-1px);
+        opacity: 0.95;
+      }
+
+      .btn-primary:active:not(:disabled) {
+        transform: translateY(1px);
+      }
+
+      .btn-primary:disabled {
+        background-color: #1E2E2A;
+        color: #4D5D59;
+        cursor: not-allowed;
+      }
+
+      /* Error card */
+      .error-card {
+        border: 1px solid #FF4D4D;
+        background-color: rgba(255, 77, 77, 0.05);
+        margin-top: 16px;
+      }
+
+      .error-content {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+      }
+
+      .error-text-container {
+        flex: 1;
+      }
+
+      .error-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #FF4D4D;
+        margin-bottom: 4px;
+      }
+
+      .error-desc {
+        font-size: 12px;
+        color: #888888;
+        line-height: 1.4;
+      }
+
+      .error-retry-btn {
+        background-color: rgba(255, 77, 77, 0.15);
+        color: #FF4D4D;
+        border: 1px solid rgba(255, 77, 77, 0.3);
+        margin-top: 10px;
+        padding: 6px 12px;
+        border-radius: 8px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color 150ms ease;
+      }
+
+      .error-retry-btn:hover {
+        background-color: rgba(255, 77, 77, 0.25);
+      }
+
+      /* --- STATE 2: LOADING SCREEN --- */
+      .loading-overlay {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 40px 20px;
+      }
+
+      .pulse-logo-container {
+        width: 100px;
+        height: 100px;
+        background: rgba(0, 200, 150, 0.05);
+        border: 1px solid rgba(0, 200, 150, 0.15);
+        border-radius: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 24px;
+        position: relative;
+        animation: logoPulse 2.2s infinite ease-in-out;
+      }
+
+      @keyframes logoPulse {
+        0%, 100% {
+          transform: scale(1);
+          box-shadow: 0 0 0 0 rgba(0, 200, 150, 0.15);
+        }
+        50% {
+          transform: scale(1.08);
+          box-shadow: 0 0 24px 8px rgba(0, 200, 150, 0.1);
+        }
+      }
+
+      .loading-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: #FFFFFF;
+        margin-bottom: 6px;
+      }
+
+      .loading-subtitle {
+        font-size: 13px;
+        color: #888888;
+      }
+
+      /* --- STATE 3: RESULTS DASHBOARD --- */
+      .results-container {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        overflow: hidden;
+      }
+
+      /* CARD 1 — Circular dial & summary */
+      .score-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 24px 20px;
+      }
+
+      .circular-dial-wrapper {
+        position: relative;
+        width: 120px;
+        height: 120px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .dial-svg {
+        transform: rotate(-90deg);
+        width: 100%;
+        height: 100%;
+      }
+
+      .score-text-wrapper {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .score-number {
+        font-size: 32px;
+        font-weight: 800;
+        color: #FFFFFF;
+        line-height: 1;
+      }
+
+      .score-label {
+        font-size: 8px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: #888888;
+        font-weight: 700;
+        margin-top: 2px;
+      }
+
+      .summary-text {
+        font-size: 14px;
+        line-height: 1.5;
+        color: #A0A0A0;
+        text-align: center;
+        margin-top: 8px;
+      }
+
+      /* Card layout titles with category dots */
+      .card-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .card-title {
+        font-size: 14px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #FFFFFF;
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+      }
+
+      .dot-danger {
+        background-color: #FF4D4D;
+        box-shadow: 0 0 6px rgba(255, 77, 77, 0.4);
+      }
+
+      .dot-warning {
+        background-color: #FFB800;
+        box-shadow: 0 0 6px rgba(255, 184, 0, 0.4);
+      }
+
+      /* Row-based entries for Additives & Preservatives */
+      .entry-row {
+        display: flex;
+        flex-direction: column;
+        padding: 12px 0;
+        border-bottom: 1px solid #2A2A2A;
+      }
+
+      .entry-row:last-of-type {
+        border-bottom: none;
+        padding-bottom: 0px;
+      }
+
+      .entry-row:first-of-type {
+        padding-top: 0px;
+      }
+
+      .entry-title-block {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        margin-bottom: 4px;
+      }
+
+      .entry-name {
+        font-size: 14px;
+        font-weight: 700;
+        color: #FFFFFF;
+      }
+
+      .entry-desc {
+        font-size: 12px;
+        color: #888888;
+        line-height: 1.4;
+      }
+
+      /* Pill badges */
+      .pill-badge {
+        font-size: 10px;
+        padding: 2px 8px;
+        border-radius: 100px;
+        font-weight: 600;
+        text-transform: uppercase;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .pill-safe {
+        background-color: rgba(0, 200, 150, 0.1);
+        color: #00C896;
+        border: 1px solid #00C896;
+      }
+
+      .pill-moderate {
+        background-color: rgba(255, 184, 0, 0.1);
+        color: #FFB800;
+        border: 1px solid #FFB800;
+      }
+
+      .pill-harmful {
+        background-color: rgba(255, 77, 77, 0.1);
+        color: #FF4D4D;
+        border: 1px solid #FF4D4D;
+      }
+
+      /* CARD 4 — Tag cloud with scroll support */
+      .ingredients-scroll-wrapper {
+        position: relative;
+        margin-top: 4px;
+      }
+
+      .ingredients-scroll {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding-bottom: 10px;
+        scroll-behavior: smooth;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+
+      /* Hide native scrollbar for cloud */
+      .ingredients-scroll::-webkit-scrollbar {
+        display: none;
+      }
+
+      .ingredient-tag {
+        font-size: 12px;
+        padding: 6px 12px;
+        border-radius: 8px;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: transform 150ms ease, box-shadow 150ms ease;
+        display: inline-block;
+        font-weight: 600;
+      }
+
+      .ingredient-tag:hover {
+        transform: translateY(-1px);
+      }
+
+      .ingredient-tag-safe {
+        background-color: rgba(0, 200, 150, 0.1);
+        color: #00C896;
+        border: 1px solid #00C896;
+      }
+
+      .ingredient-tag-moderate {
+        background-color: rgba(255, 184, 0, 0.1);
+        color: #FFB800;
+        border: 1px solid #FFB800;
+      }
+
+      .ingredient-tag-harmful {
+        background-color: rgba(255, 77, 77, 0.1);
+        color: #FF4D4D;
+        border: 1px solid #FF4D4D;
+      }
+
+      /* --- FLOATING TOOLTIP DIALOG --- */
+      .tooltip {
+        position: absolute;
+        transform: translate(-50%, -100%) translateY(-10px);
+        z-index: 100;
+        pointer-events: auto;
+        opacity: 0;
+        transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+        display: none;
+      }
+
+      .tooltip.show {
+        display: block;
+        opacity: 1;
+      }
+
+      .tooltip-bubble {
+        background-color: #1A1A1A;
+        border: 1px solid #2A2A2A;
+        border-radius: 12px;
+        padding: 12px 14px;
+        min-width: 180px;
+        max-width: 210px;
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+        position: relative;
+      }
+
+      .tooltip-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #FFFFFF;
+        margin-bottom: 6px;
+        white-space: normal;
+        word-break: break-word;
+      }
+
+      .tooltip-info-item {
+        font-size: 11px;
+        color: #888888;
+        margin-bottom: 4px;
+        line-height: 1.3;
+      }
+
+      .tooltip-info-item:last-child {
+        margin-bottom: 0px;
+      }
+
+      .tooltip-info-value {
+        color: #FFFFFF;
+        font-weight: 600;
+      }
+
+      .tooltip-arrow {
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        transform: translate(-50%, 100%);
+        width: 0;
+        height: 0;
+        border-left: 7px solid transparent;
+        border-right: 7px solid transparent;
+        border-top: 7px solid #1A1A1A;
+      }
+
+      .tooltip-arrow-border {
+        position: absolute;
+        bottom: -1px;
+        left: 50%;
+        transform: translate(-50%, 100%);
+        width: 0;
+        height: 0;
+        border-left: 8px solid transparent;
+        border-right: 8px solid transparent;
+        border-top: 8px solid #2A2A2A;
+        z-index: -1;
+      }
+
+      /* Custom colors/borders on popover matching severity */
+      .tooltip-safe .tooltip-bubble {
+        border-color: rgba(0, 200, 150, 0.35);
+      }
+      .tooltip-safe .tooltip-arrow-border {
+        border-top-color: rgba(0, 200, 150, 0.35);
+      }
+
+      .tooltip-moderate .tooltip-bubble {
+        border-color: rgba(255, 184, 0, 0.35);
+      }
+      .tooltip-moderate .tooltip-arrow-border {
+        border-top-color: rgba(255, 184, 0, 0.35);
+      }
+
+      .tooltip-harmful .tooltip-bubble {
+        border-color: rgba(255, 77, 77, 0.35);
+      }
+      .tooltip-harmful .tooltip-arrow-border {
+        border-top-color: rgba(255, 77, 77, 0.35);
+      }
+
+      /* --- RESET BUTTON --- */
+      .reset-btn {
+        background-color: #1A1A1A;
+        border: 1px solid #2A2A2A;
+        color: #FFFFFF;
+        margin-top: auto;
+        margin-bottom: 12px;
+      }
+
+      .reset-btn:hover {
+        background-color: #222222;
+        border-color: #444444;
+      }
+
+      /* Native scroll spacing fix and soft smooth scroll support */
+      .scrollable-stack {
+        flex: 1;
+        overflow-y: auto;
+        padding-right: 4px;
+        margin-bottom: 12px;
+        scroll-behavior: smooth;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: #2A2A2A transparent;
+      }
+
+      /* State 1 scrolling support if content overflows */
+      #state-upload {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        overflow-y: auto;
+        padding-right: 2px;
+        scroll-behavior: smooth;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: thin;
+        scrollbar-color: #2A2A2A transparent;
+      }
+
+      /* Custom scrollbar styles of premium look and feel */
+      .scrollable-stack::-webkit-scrollbar,
+      #state-upload::-webkit-scrollbar {
+        width: 6px;
+      }
+      
+      .scrollable-stack::-webkit-scrollbar-track,
+      #state-upload::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      
+      .scrollable-stack::-webkit-scrollbar-thumb,
+      #state-upload::-webkit-scrollbar-thumb {
+        background-color: #2A2A2A;
+        border-radius: 10px;
+        border: 1px solid transparent;
+      }
+
+      .scrollable-stack::-webkit-scrollbar-thumb:hover,
+      #state-upload::-webkit-scrollbar-thumb:hover {
+        background-color: #3D3D3D;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Main Shell -->
+    <main class="app-container" id="app-shell">
+      
+      <!-- HEADER (Stays prominent during scanning input) -->
+      <header class="app-header" id="header-brand">
+        <div class="header-brand-left">
+          <div class="logo-icon-wrapper">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00C896" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+              <path d="M8 8h3m-3 4h5" stroke-width="2"/>
+            </svg>
+          </div>
+          <h1 class="app-title">Label<span>Lens</span></h1>
+        </div>
+        <p class="app-tagline">Know what you're eating</p>
+      </header>
+
+      <!-- STATE 1: UPLOAD SCREEN -->
+      <section id="state-upload" class="fade-in">
+        <!-- Interactive Custom Label Component (Focusable & Keyboard Accessible) -->
+        <label id="upload-container" class="upload-zone" tabindex="0" aria-label="Tap to photograph or upload ingredient list">
+          <input type="file" id="file-input" class="sr-only" accept="image/*" capture="environment" />
+          
+          <!-- Upload Prompt View -->
+          <div id="upload-prompt">
+            <div class="capture-icon-circle">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+            </div>
+            <div class="upload-prompt-text">Tap to photograph or upload ingredient list</div>
+            <div class="upload-prompt-subtext">Supports camera capture & crop images</div>
+          </div>
+
+          <!-- Thumbnail Image Preview -->
+          <div id="upload-preview" class="preview-container hidden">
+            <img id="preview-img" class="preview-image" alt="Uploaded food label thumbnail" />
+            <button id="cancel-preview" class="cancel-preview-btn" type="button" aria-label="Remove uploaded photo">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18"/>
+                <line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+        </label>
+
+        <!-- Analyse action trigger button -->
+        <button id="analyse-btn" class="action-btn btn-primary" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
+            <polyline points="22 4 12 14.01 9 11.01"/>
+          </svg>
+          Analyse Ingredient List
+        </button>
+
+        <!-- Inline error response card -->
+        <div id="error-card" class="app-card error-card hidden">
+          <div class="error-content">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF4D4D" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="margin-top: 1px;">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+            <div class="error-text-container">
+              <div class="error-title">Analysis Failed</div>
+              <div class="error-desc">Something went wrong. Check your image and try again.</div>
+              <button id="error-retry-btn" class="error-retry-btn" type="button">Tap to Retry</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STATE 2: LOADING OVERLAY -->
+      <section id="state-loading" class="loading-overlay hidden">
+        <div class="pulse-logo-container">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#00C896" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.907c.969 0 1.371 1.24.588 1.81l-3.97 2.885a1 1 0 00-.364 1.118l1.52 4.674c.3.922-.755 1.688-1.538 1.118l-3.971-2.885a1 1 0 00-1.175 0l-3.97 2.885c-.783.57-1.838-.197-1.538-1.118l1.52-4.674a1 1 0 00-.364-1.118l-3.97-2.885c-.783-.57-.38-1.81.588-1.81h4.906a1 1 0 00.95-.69l1.519-4.674z" />
+          </svg>
+        </div>
+        <h2 class="loading-title">Scanning ingredients...</h2>
+        <p class="loading-subtitle">This takes about 10–15 seconds</p>
+      </section>
+
+      <!-- STATE 3: RESULTS VIEW -->
+      <section id="state-results" class="results-container hidden">
+        <!-- Scrollable stack inside the mobile UI frame -->
+        <div class="scrollable-stack">
+          
+          <!-- CARD 1: Health score circle & analysis summary -->
+          <article class="app-card score-card fade-in">
+            <div class="circular-dial-wrapper">
+              <svg class="dial-svg" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="48" fill="transparent" stroke="#222222" stroke-width="8" />
+                <circle id="score-circle animate-pulse" cx="60" cy="60" r="48" fill="transparent" stroke="#00C896" stroke-width="8" stroke-linecap="round" stroke-dasharray="301.6" stroke-dashoffset="301.6" />
+              </svg>
+              <div class="score-text-wrapper">
+                <span id="score-text" class="score-number">0</span>
+                <span class="score-label">Health Score</span>
+              </div>
+            </div>
+            <p id="results-summary" class="summary-text"></p>
+          </article>
+
+          <!-- CARD 2: Harmful Additives (Rendered dynamically if count > 0) -->
+          <article id="card-harmful" class="app-card fade-in hidden">
+            <div class="card-header">
+              <span class="status-dot dot-danger"></span>
+              <h3 class="card-title">Harmful additives</h3>
+            </div>
+            <div id="harmful-list-container">
+              <!-- Dynamically populated entries -->
+            </div>
+          </article>
+
+          <!-- CARD 3: Preservatives (Rendered dynamically if count > 0) -->
+          <article id="card-preservatives" class="app-card fade-in hidden">
+            <div class="card-header">
+              <span class="status-dot dot-warning"></span>
+              <h3 class="card-title">Preservatives</h3>
+            </div>
+            <div id="preservatives-list-container">
+              <!-- Dynamically populated entries -->
+            </div>
+          </article>
+
+          <!-- CARD 4: All ingredients tag cloud -->
+          <article id="card-all-ingredients" class="app-card fade-in">
+            <div class="card-header" style="border-bottom: none; padding-bottom: 0px; margin-bottom: 8px;">
+              <h3 class="card-title">All ingredients</h3>
+            </div>
+            <p style="font-size: 11px; color: #6B7280; margin-bottom: 12px; margin-top: -4px;">Tap any ingredient to view category safety limits</p>
+            <div class="ingredients-scroll-wrapper">
+              <div id="ingredients-tag-cloud" class="ingredients-scroll">
+                <!-- Horizontally scrollable tags -->
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- CARD 5: Reset Scan Action -->
+        <button id="reset-scan" class="action-btn reset-btn" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 11-.57-8.38l5.67-5.67"/>
+          </svg>
+          Scan another label
+        </button>
+      </section>
+
+      <!-- FLOATING TOOLTIP BANNER FOR COMMUNICATING SPECIFIC TICKET CATEGORIZATIONS -->
+      <div id="ingredient-tooltip" class="tooltip">
+        <div class="tooltip-bubble">
+          <div class="tooltip-title">Ingredient Name</div>
+          <div class="tooltip-info-item">Category: <span class="tooltip-info-value" id="tooltip-category-val">N/A</span></div>
+          <div class="tooltip-info-item">Safe Limit: <span class="tooltip-info-value" id="tooltip-limit-val">N/A</span></div>
+          <div class="tooltip-arrow"></div>
+          <div class="tooltip-arrow-border"></div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- JS DRIVER CONTROLLING INTEGRATIONS -->
+    <script>
+      // --- ENVIRONMENT VARIABLES ---
+      const USE_MOCK = true;
+      const BACKEND_URL = "http://localhost:8000";
+
+      // --- MOCK DATABASE SCHEMA SHAPE ---
+      const MOCK_DATA = {
+        "health_score": 42,
+        "summary": "This snack contains several synthetic additives and a preservative linked to hyperactivity in children.",
+        "harmful_additives": [
+          {
+            "name": "Tartrazine",
+            "e_number": "E102",
+            "why_harmful": "Synthetic azo dye linked to hyperactivity and allergic reactions, especially in aspirin-sensitive individuals.",
+            "safe_limit_per_day": "7.5 mg/kg body weight"
+          },
+          {
+            "name": "Sunset Yellow FCF",
+            "e_number": "E110",
+            "why_harmful": "May cause hyperactivity in children. Requires warning label in EU.",
+            "safe_limit_per_day": "4 mg/kg body weight"
+          }
+        ],
+        "preservatives": [
+          {
+            "name": "Sodium Benzoate",
+            "e_number": "E211",
+            "concern_level": "moderate",
+            "note": "Can form benzene (a carcinogen) when combined with ascorbic acid (Vitamin C)."
+          },
+          {
+            "name": "Potassium Sorbate",
+            "e_number": "E202",
+            "concern_level": "safe",
+            "note": "Generally recognised as safe at permitted levels."
+          }
+        ],
+        "ingredients": [
+          { "name": "Refined wheat flour", "category": "Base ingredient", "safe_limit": "No limit", "concern_level": "safe" },
+          { "name": "Edible vegetable oil", "category": "Fat", "safe_limit": "No limit", "concern_level": "safe" },
+          { "name": "Sugar", "category": "Sweetener", "safe_limit": "< 25g/day (WHO)", "concern_level": "moderate" },
+          { "name": "Salt", "category": "Mineral", "safe_limit": "< 5g/day (WHO)", "concern_level": "moderate" },
+          { "name": "Tartrazine", "category": "Synthetic colour", "safe_limit": "7.5 mg/kg bw/day", "concern_level": "harmful" },
+          { "name": "Sunset Yellow FCF", "category": "Synthetic colour", "safe_limit": "4 mg/kg bw/day", "concern_level": "harmful" },
+          { "name": "Sodium Benzoate", "category": "Preservative", "safe_limit": "5 mg/kg bw/day", "concern_level": "moderate" },
+          { "name": "Potassium Sorbate", "category": "Preservative", "safe_limit": "25 mg/kg bw/day", "concern_level": "safe" },
+          { "name": "Citric acid", "category": "Acidity regulator", "safe_limit": "No ADI limit", "concern_level": "safe" },
+          { "name": "Natural flavours", "category": "Flavouring", "safe_limit": "No limit", "concern_level": "safe" }
+        ]
+      };
+
+      // --- APPLICATION GLOBAL STATE ---
+      let selectedFile = null;
+
+      // --- CACHED SELECTORS ---
+      const uploadContainer = document.getElementById('upload-container');
+      const fileInput = document.getElementById('file-input');
+      const uploadPrompt = document.getElementById('upload-prompt');
+      const uploadPreview = document.getElementById('upload-preview');
+      const previewImg = document.getElementById('preview-img');
+      const cancelPreviewBtn = document.getElementById('cancel-preview');
+      const analyseBtn = document.getElementById('analyse-btn');
+      const errorCard = document.getElementById('error-card');
+      const errorRetryBtn = document.getElementById('error-retry-btn');
+
+      const stateUpload = document.getElementById('state-upload');
+      const stateLoading = document.getElementById('state-loading');
+      const stateResults = document.getElementById('state-results');
+      const headerBrand = document.getElementById('header-brand');
+
+      const scoreCircle = document.getElementById('score-circle');
+      const scoreText = document.getElementById('score-text');
+      const resultsSummary = document.getElementById('results-summary');
+
+      const cardHarmful = document.getElementById('card-harmful');
+      const harmfulContainer = document.getElementById('harmful-list-container');
+
+      const cardPreservatives = document.getElementById('card-preservatives');
+      const preservativesContainer = document.getElementById('preservatives-list-container');
+
+      const ingredientsTagCloud = document.getElementById('ingredients-tag-cloud');
+      const resetScanBtn = document.getElementById('reset-scan');
+
+      const tooltip = document.getElementById('ingredient-tooltip');
+      const tooltipCategory = document.getElementById('tooltip-category-val');
+      const tooltipLimit = document.getElementById('tooltip-limit-val');
+
+      // --- ATTACHED LISTENERS ---
+      
+      // Select file change handler
+      fileInput.addEventListener('change', (e) => {
+        if (fileInput.files && fileInput.files.length > 0) {
+          handleFileSelected(fileInput.files[0]);
+        }
+      });
+
+      // Drag and drop standard events
+      ['dragenter', 'dragover'].forEach(eventName => {
+        uploadContainer.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          uploadContainer.style.borderColor = "#00C896";
+          uploadContainer.style.backgroundColor = "#151F1B";
+        }, false);
+      });
+
+      ['dragleave', 'drop'].forEach(eventName => {
+        uploadContainer.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          uploadContainer.style.borderColor = "";
+          uploadContainer.style.backgroundColor = "";
+        }, false);
+      });
+
+      uploadContainer.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        if (files && files.length > 0) {
+          fileInput.files = files;
+          handleFileSelected(files[0]);
+        }
+      }, false);
+
+      // Keyboard support
+      uploadContainer.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      // Cancel preview trigger
+      cancelPreviewBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        resetUploadForm();
+      });
+
+      // Analyse action
+      analyseBtn.addEventListener('click', async () => {
+        if (!selectedFile && !USE_MOCK) return;
+        await startScanFlow();
+      });
+
+      // Error retry
+      errorRetryBtn.addEventListener('click', async () => {
+        errorCard.classList.add('hidden');
+        await startScanFlow();
+      });
+
+      // Scan another action
+      resetScanBtn.addEventListener('click', () => {
+        resetToUploadState();
+      });
+
+      // Click outside listener for tooltip popup dismissal
+      document.addEventListener('click', (event) => {
+        const isTagClick = event.target.closest('.ingredient-tag');
+        const isTooltipClick = event.target.closest('#ingredient-tooltip');
+        
+        if (!isTagClick && !isTooltipClick) {
+          hideTooltip();
+        }
+      });
+
+      // Window resizing updates coordinates
+      window.addEventListener('resize', () => {
+        hideTooltip();
+      });
+
+      // --- CONTROL METHODS ---
+
+      // Process uploaded file preview thumbnailing
+      function handleFileSelected(file) {
+        selectedFile = file;
+        errorCard.classList.add('hidden');
+        
+        // Render image thumbnail using FileReader
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          previewImg.src = e.target.result;
+          uploadPrompt.classList.add('hidden');
+          uploadPreview.classList.remove('hidden');
+          
+          // Enable action buttons
+          analyseBtn.disabled = false;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // Reset internal uploads
+      function resetUploadForm() {
+        selectedFile = null;
+        fileInput.value = '';
+        previewImg.src = '';
+        uploadPreview.classList.add('hidden');
+        uploadPrompt.classList.remove('hidden');
+        analyseBtn.disabled = true;
+        errorCard.classList.add('hidden');
+      }
+
+      // Transition layouts to active state loading and execute analyse tasks
+      async function startScanFlow() {
+        // Transition state UI: Hide upload workspace, show loading overlay
+        stateUpload.classList.add('hidden');
+        stateLoading.classList.remove('hidden');
+        
+        try {
+          // Perform analytical work
+          const result = await postImageForm(selectedFile);
+          displayResults(result);
+        } catch (err) {
+          console.error("Analyse ingredients failure:", err);
+          // Restore workspace
+          stateLoading.classList.add('hidden');
+          stateUpload.classList.remove('hidden');
+          errorCard.classList.remove('hidden');
+        }
+      }
+
+      // Handle Form Post data transfer
+      async function postImageForm(file) {
+        if (USE_MOCK) {
+          return new Promise((resolve) => {
+            setTimeout(() => {
+              resolve(MOCK_DATA);
+            }, 2000);
+          });
+        }
+
+        const formData = new FormData();
+        formData.append('image', file);
+
+        const response = await fetch(`${BACKEND_URL}/api/analyse`, {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed with code: ${response.status}`);
+        }
+
+        return await response.json();
+      }
+
+      // Build & display resulting metrics
+      function displayResults(data) {
+        // Ensure standard outputs
+        resultsSummary.textContent = data.summary || "No description provided.";
+
+        // Render Harmful Additives Card
+        if (data.harmful_additives && data.harmful_additives.length > 0) {
+          cardHarmful.classList.remove('hidden');
+          harmfulContainer.innerHTML = ''; // clear
+          
+          data.harmful_additives.forEach(add => {
+            const row = document.createElement('div');
+            row.className = 'entry-row';
+            row.innerHTML = `
+              <div class="entry-title-block">
+                <span class="entry-name">${add.name} <span style="color: #6B7280; font-size: 11px;">(${add.e_number})</span></span>
+                <span class="pill-badge pill-harmful">${add.safe_limit_per_day}</span>
+              </div>
+              <p class="entry-desc">${add.why_harmful}</p>
+            `;
+            harmfulContainer.appendChild(row);
+          });
+        } else {
+          cardHarmful.classList.add('hidden');
+        }
+
+        // Render Preservatives Card
+        if (data.preservatives && data.preservatives.length > 0) {
+          cardPreservatives.classList.remove('hidden');
+          preservativesContainer.innerHTML = ''; // clear
+
+          data.preservatives.forEach(pre => {
+            // style mapping
+            const cleanLevel = (pre.concern_level || 'safe').toLowerCase();
+            let pillClass = 'pill-safe';
+            let formattedTitle = 'Safe';
+            if (cleanLevel === 'harmful') {
+              pillClass = 'pill-harmful';
+              formattedTitle = 'Harmful';
+            } else if (cleanLevel === 'moderate') {
+              pillClass = 'pill-moderate';
+              formattedTitle = 'Moderate';
+            }
+
+            const row = document.createElement('div');
+            row.className = 'entry-row';
+            row.innerHTML = `
+              <div class="entry-title-block">
+                <span class="entry-name">${pre.name} <span style="color: #6B7280; font-size: 11px;">(${pre.e_number})</span></span>
+                <span class="pill-badge ${pillClass}">${formattedTitle}</span>
+              </div>
+              <p class="entry-desc">${pre.note}</p>
+            `;
+            preservativesContainer.appendChild(row);
+          });
+        } else {
+          cardPreservatives.classList.add('hidden');
+        }
+
+        // Render All Ingredients Tag Cloud
+        if (data.ingredients && data.ingredients.length > 0) {
+          ingredientsTagCloud.innerHTML = '';
+          
+          data.ingredients.forEach(ing => {
+            const tag = document.createElement('button');
+            const cleanConcern = (ing.concern_level || 'safe').toLowerCase();
+            let tagColorClass = 'ingredient-tag-safe';
+            if (cleanConcern === 'harmful') {
+              tagColorClass = 'ingredient-tag-harmful';
+            } else if (cleanConcern === 'moderate') {
+              tagColorClass = 'ingredient-tag-moderate';
+            }
+
+            tag.className = `ingredient-tag ${tagColorClass}`;
+            tag.type = 'button';
+            tag.textContent = ing.name;
+            
+            // Handle Interaction on Tag Click
+            tag.addEventListener('click', (e) => {
+              e.stopPropagation();
+              positionAndShowTooltip(tag, ing.name, ing.category, ing.safe_limit, cleanConcern);
+            });
+            
+            ingredientsTagCloud.appendChild(tag);
+          });
+        }
+
+        // Switch to Results UI
+        stateLoading.classList.add('hidden');
+        stateResults.classList.remove('hidden');
+        
+        // Score Dial Circular Animation Run
+        triggerScoreAnimation(data.health_score || 0);
+      }
+
+      // Animates score dial filling
+      function triggerScoreAnimation(targetScore) {
+        // Set proper color on radial wheel paths
+        let circleColor = '#00C896'; // Safe Teal-Green
+        if (targetScore < 40) {
+          circleColor = '#FF4D4D'; // Red
+        } else if (targetScore < 70) {
+          circleColor = '#FFB800'; // Warning Amber
+        }
+
+        const circleEl = document.querySelector('.dial-svg circle[id^="score-circle"]');
+        if (circleEl) {
+          circleEl.setAttribute('stroke', circleColor);
+        }
+
+        // Circular parameters math bounds
+        const radius = 48;
+        const circumference = 2 * Math.PI * radius; // approx 301.6
+        const animationDuration = 1000; // ms
+        const startTime = performance.now();
+
+        function step(timestamp) {
+          const elapsed = timestamp - startTime;
+          const progress = Math.min(elapsed / animationDuration, 1);
+          
+          // Smooth out bounce
+          const easeProgress = progress * (2 - progress);
+          const currentReading = Math.round(easeProgress * targetScore);
+          
+          scoreText.textContent = currentReading;
+
+          if (circleEl) {
+            const progressRatio = currentReading / 100;
+            const strokeOffset = circumference - (progressRatio * circumference);
+            circleEl.style.strokeDashoffset = strokeOffset;
+          }
+
+          if (progress < 1) {
+            requestAnimationFrame(step);
+          }
+        }
+
+        requestAnimationFrame(step);
+      }
+
+      // Place floating Popover exactly centered over the target Tag
+      function positionAndShowTooltip(tagEl, name, category, limit, statusLevel) {
+        tooltip.querySelector('.tooltip-title').textContent = name;
+        tooltipCategory.textContent = category || 'N/A';
+        tooltipLimit.textContent = limit || 'N/A';
+
+        // Apply visual levels classes for tooltip frame borders
+        tooltip.className = 'tooltip'; // purge previous
+        tooltip.classList.add(`tooltip-${statusLevel}`);
+
+        // Reveal layout
+        tooltip.classList.add('show');
+
+        // Coordinate positioning math relative to app container column boundaries
+        const shell = document.getElementById('app-shell');
+        const tagRect = tagEl.getBoundingClientRect();
+        const shellRect = shell.getBoundingClientRect();
+
+        // X Coordinate - Centers directly horizontally matching tagged elements
+        const relativeX = (tagRect.left + (tagRect.width / 2)) - shellRect.left;
+        
+        // Y Coordinate - Positions exactly above matching row
+        const relativeY = tagRect.top - shellRect.top;
+
+        // Apply positional rules
+        tooltip.style.left = `${relativeX}px`;
+        tooltip.style.top = `${relativeY}px`;
+
+        // Align sub-pointed arrow visually
+        const arrow = tooltip.querySelector('.tooltip-arrow');
+        const arrowBg = tooltip.querySelector('.tooltip-arrow-border');
+        
+        // Reset sub arrow transforms
+        arrow.style.transform = 'translate(-50%, 100%)';
+        arrowBg.style.transform = 'translate(-50%, 100%)';
+      }
+
+      function hideTooltip() {
+        tooltip.classList.remove('show');
+      }
+
+      // Reset overall state to allow secondary scanned attempts
+      function resetToUploadState() {
+        hideTooltip();
+        resetUploadForm();
+        
+        stateResults.classList.add('hidden');
+        stateUpload.classList.remove('hidden');
+      }
+    </script>
+  </body>
+</html>

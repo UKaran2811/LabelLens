@@ -1,0 +1,6 @@
+{
+  "name": "LabelLens",
+  "description": "An AI-powered food ingredient label analyser that identifies safe, moderate, and harmful additives and preservatives.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
