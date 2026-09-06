@@ -1,7 +1,7 @@
 import base64
 import json
 import re
-from core import groq_client, GROQ_VISION_MODEL
+from core import openrouter_client, OPENROUTER_VISION_MODEL
 from e_number_map import normalise_e_number
 
 OCR_PROMPT = """You are a food label OCR and parsing assistant.
@@ -33,8 +33,8 @@ def extract_ingredients(image_bytes: bytes, content_type: str) -> dict:
     b64 = base64.b64encode(image_bytes).decode("utf-8")
     mime = content_type or "image/jpeg"
 
-    response = groq_client.chat.completions.create(
-        model=GROQ_VISION_MODEL,
+    response = openrouter_client.chat.completions.create(
+        model=OPENROUTER_VISION_MODEL,
         messages=[
             {
                 "role": "user",
@@ -53,14 +53,34 @@ def extract_ingredients(image_bytes: bytes, content_type: str) -> dict:
             }
         ],
         temperature=0.1,
-        max_tokens=2048,
+        max_tokens=3000,
+        extra_body={
+            "models": [
+                "google/gemma-4-31b-it:free",
+                "google/gemma-4-26b-a4b-it:free",
+                "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+            ]
+        },
+        extra_headers={
+            "HTTP-Referer": "https://karanuchadiya.netlify.app",
+            "X-Title": "LabelLens",
+        },
     )
 
-    raw = response.choices[0].message.content.strip()
+    raw = response.choices[0].message.content
+    if not raw or not raw.strip():
+        raise ValueError(
+            f"Empty response from OpenRouter (finish_reason={response.choices[0].finish_reason})"
+        )
+    raw = raw.strip()
+
     raw = re.sub(r"^```json\s*", "", raw)
     raw = re.sub(r"```$", "", raw).strip()
 
-    result = json.loads(raw)
+    try:
+        result = json.loads(raw)
+    except json.JSONDecodeError:
+        raise ValueError(f"Model returned invalid JSON: {raw[:300]!r}")
 
     if "error" in result:
         return {"ingredients": [], "raw_text": "", "error": result["error"]}

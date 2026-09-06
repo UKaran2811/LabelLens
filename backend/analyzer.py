@@ -100,7 +100,7 @@ CRITICAL RULES:
 
 def build_analysis(ocr_result: dict, rag_chunks: list) -> dict:
     rag_context = "\n\n".join([
-        f"Substance: {c['name']}\n{c['document'][:500]}"
+        f"Substance: {c['name']}\n{c['document'][:300]}"   # was [:500]
         for c in rag_chunks if c.get("document")
     ]) or "No specific EFSA data found for these ingredients."
 
